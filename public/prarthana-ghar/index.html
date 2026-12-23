@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>প্রার্থনা ঘর</title>
+<meta name="claude:search" content="A Bengali devotional app for homes following Sri Ramakrishna, Sri Sarada Devi and Swami Vivekananda. Build a prayer song playlist from your own audio files and read or listen to Bengali sayings.">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf5ea;--card:#fffdf8;--ink:#33201a;--mut:#7d675a;--acc:#b4530f;--deep:#6e1f1f;--line:#eadcc6}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1310;--card:#261a15;--ink:#f4e8da;--mut:#bfa794;--acc:#f0964a;--deep:#f2c28b;--line:#43302a}}
+:root[data-theme="dark"]{--bg:#1b1310;--card:#261a15;--ink:#f4e8da;--mut:#bfa794;--acc:#f0964a;--deep:#f2c28b;--line:#43302a}
+:root[data-theme="light"]{--bg:#fbf5ea;--card:#fffdf8;--ink:#33201a;--mut:#7d675a;--acc:#b4530f;--deep:#6e1f1f;--line:#eadcc6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Hind Siliguri',sans-serif}
+main{max-width:620px;margin:auto;padding:16px 14px 420px}h1,h2,blockquote{font-family:'Tiro Bangla',serif;font-weight:400}
+h1{margin:4px 0;color:var(--deep);text-align:center;font-size:30px}h2{color:var(--deep);font-size:21px;margin:18px 0 6px}
+button,select,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button.on,.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=text],input[type=url]{font:inherit;width:100%;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:9px 0}
+.mut{color:var(--mut);font-size:14px}nav{justify-content:center;margin:10px 0}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>প্রার্থনা ঘর</h1>
+<div class="mut" style="text-align:center">জয় ঠাকুর · জয় মা · জয় স্বামীজী</div>
+<nav class="row"><button id="tp" class="on">🪔 প্রার্থনা · Songs</button><button id="tq">📖 বাণী · Quotes</button></nav>
+
+<section id="pray">
+<div class="card">
+<div class="row"><button class="pri" id="start">▶ প্রার্থনা শুরু</button>
+<label class="mut">সময় <select id="dur"><option value="0">তালিকা শেষ পর্যন্ত</option><option value="60">১ ঘণ্টা</option><option value="90">১½ ঘণ্টা</option><option value="120">২ ঘণ্টা</option></select></label></div>
+<div class="mut">Ticked songs play one after another from YouTube, or from your own MP3 if you add one. For 1 or 2 hours the list repeats until the time is up. Keep this page open and the screen on.</div>
+</div>
+<div id="list"></div>
+<h2>গান যোগ করুন · Add songs</h2>
+<div class="card">
+<label class="btn pri">＋ Choose MP3 files<input id="bulk" type="file" accept="audio/*" multiple hidden></label>
+<div class="mut">or paste a YouTube link to play it here</div>
+<input id="nm" type="text" placeholder="গানের নাম" aria-label="Song name">
+<input id="lk" type="url" placeholder="YouTube link" aria-label="Link">
+<button id="add">তালিকায় যোগ করুন</button>
+</div>
+<div id="msg" class="mut" role="status"></div>
+</section>
+
+<section id="quotes" hidden>
+<div class="card" id="today"></div>
+<div class="row" id="filters"></div>
+<div id="ql"></div>
+<div class="mut">Not an official Ramakrishna Math or Mission app. Please check wording against the printed books before wider sharing.</div>
+</section>
+</main>
+<div id="bar" hidden style="position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:8px 12px">
+<div id="now" style="font-weight:600"></div>
+<div id="ytbox" hidden style="height:min(56vw,300px);min-height:200px;margin:6px 0"><div id="yt"></div></div>
+<audio id="au" controls style="width:100%;height:36px"></audio>
+<div class="row"><button id="prev">⏮</button><button id="next">⏭</button><button id="stop">■ শেষ</button><span class="mut" id="left"></span></div>
+</div>
+
+<script>
+const $=i=>document.getElementById(i);
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const DEF=[
+['a1','খণ্ডন ভব-বন্ধন','আরাত্রিক · স্বামী বিবেকানন্দ'],
+['a2','ওঁ হ্রীং ঋতং','স্তোত্র · স্বামী বিবেকানন্দ'],
+['a3','প্রকৃতিং পরমাম্','শ্রীমা-স্তোত্র · স্বামী অভেদানন্দ'],
+['a4','সর্বমঙ্গলমাঙ্গল্যে','দেবী-প্রণাম · চণ্ডী'],
+['b1','শ্রীরামকৃষ্ণ নাম-সংকীর্তন','ঠাকুরের নাম'],
+['b2','শ্রীসারদা নাম-সংকীর্তন','মায়ের নাম'],
+['b3','রামনাম সংকীর্তন','একাদশীতে'],
+['b4','মন চল নিজ নিকেতনে','ভজন'],
+['b5','ডুব দে রে মন কালী বলে','রামপ্রসাদী']];
+const VIDS={'a1': 'T8xquaE7_Eg', 'a2': 'C5_fHC_1pk8', 'a3': 'Udh3iF4YkEM', 'a4': '3MLsPWY9hig', 'b1': 'ZDgjPQDyJB0', 'b2': 'snc0GJPSUdY', 'b3': 'F1TrGod6Ot8', 'b4': 'MakIstIkM6g', 'b5': 'tcrNv5s_rkc'};
+const vid=s=>(String(s.link).match(/^https?:\/\/(?:[\w-]+\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/)||[])[1];
+const seed=()=>DEF.map(([id,t,s])=>({id,t,s,on:!id.startsWith('b3'),link:'https://www.youtube.com/watch?v='+VIDS[id],own:false}));
+let songs;try{songs=JSON.parse(localStorage.getItem('pg-songs-yt'))}catch(e){}
+if(!Array.isArray(songs))songs=seed();
+const save=()=>{try{localStorage.setItem('pg-songs-yt',JSON.stringify(songs))}catch(e){$('msg').textContent='This browser cannot save the list; it will reset on reload.'}};
+const mem=new Map();let dbp;
+const db=()=>dbp||=new Promise((ok,no)=>{const r=indexedDB.open('pg',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function tx(mode,fn){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
+async function putAudio(id,f){mem.set(id,f);try{await tx('readwrite',s=>s.put(f,id))}catch(e){$('msg').textContent='Audio could not be saved on this device; it will play until you close the page.'}}
+async function loadAll(){for(const s of songs){if(mem.has(s.id))continue;try{const f=await tx('readonly',o=>o.get(s.id));if(f)mem.set(s.id,f)}catch(e){}}render()}
+
+function render(){
+ $('list').replaceChildren(...songs.map((s,i)=>{
+  const has=mem.has(s.id);
+  const cb=el('input',{type:'checkbox',checked:s.on,ariaLabel:'Include '+s.t,onchange:()=>{s.on=cb.checked;save()}});
+  const file=el('input',{type:'file',accept:'audio/*',hidden:true,onchange:async()=>{if(file.files[0]){await putAudio(s.id,file.files[0]);s.on=true;save();render()}}});
+  const href=/^https:\/\//.test(s.link)?s.link:'https://www.youtube.com/results?search_query='+encodeURIComponent(s.t+' রামকৃষ্ণ মিশন');
+  const up=el('button',{textContent:'↑',ariaLabel:'Move up',disabled:!i,onclick:()=>{[songs[i-1],songs[i]]=[s,songs[i-1]];save();render()}});
+  const acts=el('div',{className:'row'},el('label',{className:'btn'+(has?' on':'')},has?'✓ অডিও':'＋ অডিও',file),
+   el('a',{className:'btn',href,target:'_blank',rel:'noopener',textContent:'YouTube ↗'}),up);
+  if(has||vid(s))acts.prepend(el('button',{textContent:'▶',ariaLabel:'Play',onclick:()=>{session=false;play(s.id)}}));
+  if(s.own)acts.append(el('button',{textContent:'✕',ariaLabel:'Remove',onclick:async()=>{songs.splice(songs.indexOf(s),1);mem.delete(s.id);save();render();try{await tx('readwrite',o=>o.delete(s.id))}catch(e){}}}));
+  return el('div',{className:'card'},el('label',{className:'row',style:'flex-wrap:nowrap'},cb,el('div',{},el('div',{textContent:s.t}),el('div',{className:'mut',textContent:s.s}))),acts);
+ }));
+}
+const au=$('au');let cur=null,url=null,session=false,endAt=0;
+const queue=()=>songs.filter(s=>s.on&&(mem.has(s.id)||vid(s)));
+let yt=null,ytOK=false,fails=0,lock=null;
+window.onYouTubeIframeAPIReady=()=>{yt=new (YT_API().Player)('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},events:{
+ onReady:()=>{ytOK=true},
+ onStateChange:e=>{if(e.data===1)fails=0;if(e.data===0&&!$('ytbox').hidden)step(1,true)},
+ onError:()=>{const s=songs.find(x=>x.id===cur);$('msg').textContent='ভিডিও চলল না · Could not play: '+(s?.t||'');if(session&&++fails<queue().length)step(1,true);else halt()}}})};
+function YT_API(){return window.YT}
+document.head.append(el('script',{src:'https://www.youtube.com/iframe_api'}));
+function play(id){const s=songs.find(x=>x.id===id);if(!s)return;const own=mem.has(id),v=vid(s);if(!own&&!v)return;
+ if(!own&&!ytOK){halt();$('msg').textContent='YouTube এখনও তৈরি নয় · YouTube has not loaded. Check the internet and try again.';$('msg').scrollIntoView({block:'center'});return}
+ cur=id;$('bar').hidden=false;$('now').textContent=s.t;au.hidden=!own;$('ytbox').hidden=own;
+ if(url){URL.revokeObjectURL(url);url=null}
+ if(own){if(ytOK)yt.stopVideo();url=URL.createObjectURL(mem.get(id));au.src=url;au.play().catch(()=>$('now').textContent=s.t+' · tap ▶');
+  if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:s.t,artist:'প্রার্থনা ঘর'})}
+ else{au.pause();yt.loadVideoById(v)}
+ awake()}
+async function awake(){try{if(!lock||lock.released)lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('bar').hidden)awake()});
+function step(d,auto){const q=queue();if(!q.length)return halt();let i=q.findIndex(s=>s.id===cur);i=i<0?0:i+d;
+ if(auto){if(!session)return;if(endAt&&Date.now()>=endAt)return halt();if(i>=q.length&&!endAt)return halt()}
+ play(q[(i+q.length)%q.length].id)}
+function halt(){au.pause();if(ytOK)yt.stopVideo();lock?.release?.().catch(()=>{});lock=null;session=false;endAt=0;$('bar').hidden=true}
+au.onended=()=>step(1,true);
+setInterval(()=>{$('left').textContent=session&&endAt?'বাকি '+bn(Math.max(0,Math.ceil((endAt-Date.now())/60000)))+' মিনিট':''},1000);
+$('next').onclick=()=>step(1);$('prev').onclick=()=>step(-1);$('stop').onclick=halt;
+$('start').onclick=()=>{const q=queue();if(!q.length){$('msg').textContent='';alertMsg('প্রথমে অডিও যোগ করুন · Tick a song with a YouTube link or an MP3.');return}const m=+$('dur').value;endAt=m?Date.now()+m*60000:0;session=true;play(q[0].id)};
+function alertMsg(t){$('start').textContent='প্রথমে অডিও যোগ করুন';$('msg').textContent=t;setTimeout(()=>$('start').textContent='▶ প্রার্থনা শুরু',2500)}
+const uid=()=>'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+$('bulk').onchange=async e=>{for(const f of e.target.files){const s={id:uid(),t:f.name.replace(/\.\w+$/,''),s:'আমার গান',on:true,link:'',own:true};songs.push(s);await putAudio(s.id,f)}save();render();e.target.value=''};
+$('add').onclick=()=>{const t=$('nm').value.trim();if($('lk').value.trim()&&!vid({link:$('lk').value.trim()})){$('msg').textContent='এটি YouTube ভিডিওর লিঙ্ক নয় · That is not a YouTube video link.';return}if(!t){$('msg').textContent='গানের নাম লিখুন';return}songs.push({id:uid(),t,s:'আমার গান',on:true,link:$('lk').value.trim(),own:true});$('nm').value=$('lk').value='';save();render()};
+
+const R='শ্রীরামকৃষ্ণ',M='শ্রীমা সারদা দেবী',V='স্বামী বিবেকানন্দ';
+const Q=[
+[R,'যত মত তত পথ।'],[M,'যদি শান্তি চাও, মা, কারও দোষ দেখো না। দোষ দেখবে নিজের। জগৎকে আপনার করে নিতে শেখ। কেউ পর নয়, মা, জগৎ তোমার।'],[V,'জীবে প্রেম করে যেই জন, সেই জন সেবিছে ঈশ্বর।'],
+[R,'সব কাজ করবে কিন্তু মন ঈশ্বরেতে রাখবে।'],[M,'জপধ্যান সব যথাসময়ে আলস্য ত্যাগ করে করতে হয়।'],[V,'ওঠ, জাগো, আর ঘুমিও না; সকল অভাব, সকল দুঃখ ঘুচাবার শক্তি তোমাদের নিজের ভিতর রয়েছে, এ কথা বিশ্বাস কর, তা হলেই ঐ শক্তি জেগে উঠবে।'],
+[R,'যখন চারাগাছ থাকে, তখন তার চারিদিকে বেড়া দিতে হয়।'],[M,'কাজকর্ম করবে বই কি, কাজে মন ভাল থাকে। তবে জপ, ধ্যান, প্রার্থনাও বিশেষ দরকার।'],[V,'একজন আপনার শরীর দিয়ে সেতু বানায়, আর হাজার লোক তার উপর দিয়ে নদী পার হয়।'],
+[R,'ধ্যান করবে মনে, কোণে ও বনে।'],[R,'ব্যাকুল হলে তিনি শুনবেনই শুনবেন।'],[R,'ঈশ্বরের নামগুণগান সর্বদা করতে হয়।'],[R,'কর্ম চাই, তবে দর্শন হয়।'],[R,'ভক্তিই সার।']];
+let tts=null,who='সব';
+window.claude?.use?.('tts').then(t=>tts=t).catch(()=>{});
+const note=el('div',{className:'mut',role:'status'});
+async function say(text,b){
+ note.textContent='';b.after(note);
+ if(tts){try{await tts.speak(text,{language:'bn',rate:.9});return}catch(e){if(e?.code==='viewer_stopped')return}}
+ const ss=window.speechSynthesis,v=ss?.getVoices().find(v=>v.lang.toLowerCase().startsWith('bn'));
+ if(!v){note.textContent='এই ফোনে বাংলা কণ্ঠ পাওয়া যায়নি · No Bengali voice available here.';return}
+ ss.cancel();const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.85;ss.speak(u)}
+const quote=([a,t],big)=>{const b=el('button',{textContent:'🔊 শুনুন'});b.onclick=()=>say(t,b);return el('div',{},el('blockquote',{textContent:t,style:'margin:4px 0 6px;font-size:'+(big?'24px':'19px')}),el('div',{className:'mut',textContent:'— '+a}),b)};
+function quotes(){
+ $('filters').replaceChildren(...['সব',R,M,V].map(n=>el('button',{textContent:n,className:n===who?'on':'',onclick:()=>{who=n;quotes()}})));
+ $('ql').replaceChildren(...Q.filter(q=>who==='সব'||q[0]===who).map(q=>el('div',{className:'card'},quote(q))))}
+$('today').append(el('div',{className:'mut',textContent:'আজকের বাণী'}),quote(Q[Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5)%Q.length],true));
+function tab(q){$('pray').hidden=q;$('quotes').hidden=!q;$('tp').className=q?'':'on';$('tq').className=q?'on':''}
+$('tp').onclick=()=>tab(false);$('tq').onclick=()=>tab(true);
+window.claude?.hot?.snapshot(()=>({q:!$('quotes').hidden}));
+tab(!!window.claude?.hot?.data?.q);quotes();render();loadAll();
+</script>
+</body>
+</html>
